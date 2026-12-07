@@ -5,6 +5,11 @@
  * centroid gazetteer, and safe polygon generation for Dharitri Sentu map markers.
  */
 
+import {
+  ASSAM_DISTRICTS_GAZETTEER,
+  ASSAM_REVENUE_CIRCLES_GAZETTEER,
+} from '../data/assamRevenueGazetteer';
+
 export interface AssamLocationCentroid {
   district: string;
   circle: string;
@@ -156,9 +161,39 @@ export function resolveAssamCoordinates(
       );
     }
 
-    // 3. Fallback to district centroid
+    // 3. Search all 152 compiled official Assam Revenue Circles / Sub-Districts (LGD State 18)
+    if (!match && vNorm) {
+      const circleMatch = ASSAM_REVENUE_CIRCLES_GAZETTEER.find(
+        (c) =>
+          (c.circle.toLowerCase() === vNorm || vNorm.includes(c.circle.toLowerCase())) &&
+          (!dNorm || c.district.toLowerCase().includes(dNorm) || dNorm.includes(c.district.toLowerCase()))
+      );
+      if (circleMatch) {
+        return {
+          latitude: circleMatch.lat,
+          longitude: circleMatch.lng,
+          locationAccuracy: 'approximate_village',
+          isValid: true,
+        };
+      }
+    }
+
+    // 4. Fallback to curated district centroid, then full 33-district official HQ gazetteer
     if (!match && dNorm) {
       match = ASSAM_LOCATIONS.find((loc) => loc.district.toLowerCase() === dNorm);
+      if (!match) {
+        const distHqMatch = ASSAM_DISTRICTS_GAZETTEER.find(
+          (d) => d.name.toLowerCase() === dNorm || d.name.toLowerCase().includes(dNorm)
+        );
+        if (distHqMatch) {
+          return {
+            latitude: distHqMatch.lat,
+            longitude: distHqMatch.lng,
+            locationAccuracy: 'approximate_village',
+            isValid: true,
+          };
+        }
+      }
     }
 
     if (match) {

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, Info, Calculator, Scale, ArrowUpRight } from 'lucide-react';
+import { ASSAM_DISTRICTS_GAZETTEER } from '../data/assamRevenueGazetteer';
+import { calculateAssamTransferDuties } from '../utils/assamStatutoryRules';
 
 export interface RevenueCircleConfig {
   name: string;
@@ -8,7 +10,7 @@ export interface RevenueCircleConfig {
   marketRatePerBighaINR: number;
 }
 
-export const REVENUE_CIRCLES: RevenueCircleConfig[] = [
+const FEATURED_CIRCLES: RevenueCircleConfig[] = [
   {
     name: 'Changsari (Kamrup)',
     district: 'Kamrup',
@@ -39,6 +41,16 @@ export const REVENUE_CIRCLES: RevenueCircleConfig[] = [
     circleRatePerBighaINR: 280000,
     marketRatePerBighaINR: 380000,
   },
+];
+
+export const REVENUE_CIRCLES: RevenueCircleConfig[] = [
+  ...FEATURED_CIRCLES,
+  ...ASSAM_DISTRICTS_GAZETTEER.map((d) => ({
+    name: `${d.hq} (${d.name})`,
+    district: d.name,
+    circleRatePerBighaINR: d.indicativeCircleRatePerBighaINR,
+    marketRatePerBighaINR: Math.round(d.indicativeCircleRatePerBighaINR * 1.32),
+  })).filter((item) => !FEATURED_CIRCLES.some((f) => f.name === item.name)),
 ];
 
 export interface PricingLegalCostCardProps {
@@ -76,18 +88,22 @@ export const PricingLegalCostCard: React.FC<PricingLegalCostCardProps> = ({
     ((askingPricePerBigha - circleRatePerBigha) / circleRatePerBigha) * 100
   );
 
-  // Assam Stamp (Amendment) Rules
-  // Male: 5%, Female: 4%, Joint: 4.5%
-  const stampDutyRate = buyerCategory === 'female' ? 0.04 : buyerCategory === 'joint' ? 0.045 : 0.05;
-  const registrationFeeRate = 0.02; // Flat 2%
-  const legalDocFee = 5000; // Flat Stamp paper & legal fee
-
-  const taxableConsideration = Math.max(totalBasePrice, totalCircleValue);
-  const stampDutyAmount = Math.round(taxableConsideration * stampDutyRate);
-  const registrationFeeAmount = Math.round(taxableConsideration * registrationFeeRate);
-
-  const totalTransferCost = stampDutyAmount + registrationFeeAmount + legalDocFee;
-  const totalEstimatedCashOutlay = totalBasePrice + totalTransferCost;
+  // Official IGR Assam Stamp Duty & Registration Fee Rules:
+  // Male: 6.0%, Female: 5.0%, Joint: 5.5%, Registration: 8.5% (> Rs 5L) or 2.0% slab (<= Rs 5L)
+  const duty = calculateAssamTransferDuties(
+    totalBasePrice,
+    area,
+    circleRatePerBigha,
+    buyerCategory,
+    5000
+  );
+  const stampDutyRate = duty.stampDutyRatePercent / 100;
+  const registrationFeeRate = duty.registrationFeeRatePercent / 100;
+  const legalDocFee = duty.legalDocAndEstampINR;
+  const stampDutyAmount = duty.stampDutyAmountINR;
+  const registrationFeeAmount = duty.registrationFeeAmountINR;
+  const totalTransferCost = duty.totalGovernmentOutlayINR;
+  const totalEstimatedCashOutlay = duty.totalEstimatedCashRequiredINR;
 
   // Comparison progress bar percentages (clamped to 100%)
   const circleRatio = Math.min(100, Math.round((circleRatePerBigha / askingPricePerBigha) * 100));
@@ -276,7 +292,7 @@ export const PricingLegalCostCard: React.FC<PricingLegalCostCardProps> = ({
               }`}
             >
               <span>👨</span>
-              <span>Male Buyer (5% Stamp Duty)</span>
+              <span>Male Buyer (6% Stamp Duty)</span>
             </button>
 
             <button
@@ -289,7 +305,7 @@ export const PricingLegalCostCard: React.FC<PricingLegalCostCardProps> = ({
               }`}
             >
               <span>👩</span>
-              <span>Female Buyer (4% Stamp Duty)</span>
+              <span>Female Buyer (5% Stamp Duty)</span>
             </button>
 
             <button
@@ -302,7 +318,7 @@ export const PricingLegalCostCard: React.FC<PricingLegalCostCardProps> = ({
               }`}
             >
               <span>👥</span>
-              <span>Joint Ownership (4.5% Stamp Duty)</span>
+              <span>Joint Ownership (5.5% Stamp Duty)</span>
             </button>
           </div>
         </div>
@@ -350,10 +366,10 @@ export const PricingLegalCostCard: React.FC<PricingLegalCostCardProps> = ({
                 <td className="py-2.5 px-4">
                   <strong>Government Registration Fee</strong>
                   <div className="text-[11px] text-[#66736D]">
-                    Flat Registration Charge under IGRS Assam
+                    IGR Assam / e-Panjeeyan Registration Slab (&gt;₹5L = 8.5%)
                   </div>
                 </td>
-                <td className="py-2.5 px-4 text-center font-bold text-[#66736D]">Flat 2%</td>
+                <td className="py-2.5 px-4 text-center font-bold text-[#66736D]">{duty.registrationFeeRatePercent}%</td>
                 <td className="py-2.5 px-4 text-right font-bold text-[#092F24]">
                   ₹{registrationFeeAmount.toLocaleString('en-IN')}
                 </td>

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AreaUnit } from '../types';
 import { formatAreaWithSecondary } from '../utils/landUnitsAndBadges';
 import { Calculator, ShieldCheck, CheckCircle2, Info, ArrowUpRight } from 'lucide-react';
+import { calculateAssamTransferDuties } from '../utils/assamStatutoryRules';
 
 interface PricingStampDutyCalculatorProps {
   village?: string;
@@ -25,17 +26,22 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
   const askingPricePerBigha = Math.round(askingPriceINR / areaBigha);
   const premiumPct = Math.round(((askingPricePerBigha - circleRatePerBighaINR) / circleRatePerBighaINR) * 100);
 
-  // Government Stamp Duty Rates in Assam:
-  // Male: 5%, Female: 4% (State Women Landownership Concession), Joint: 4.5%
-  const stampDutyRate = buyerGender === 'female' ? 0.04 : buyerGender === 'joint' ? 0.045 : 0.05;
-  const registrationFeeRate = 0.02; // 2% Senior Sub-Registrar Fee
-
-  // Stamp duty is calculated on whichever is higher: Asking Price or Circle Benchmark
-  const taxableBase = Math.max(askingPriceINR, totalCircleValue);
-  const stampDutyAmount = Math.round(taxableBase * stampDutyRate);
-  const registrationFee = Math.round(taxableBase * registrationFeeRate);
-  const municipalLegalCess = 15000; // Standard Document Drafting & Notary Stamping
-  const totalCashRequired = askingPriceINR + stampDutyAmount + registrationFee + municipalLegalCess;
+  // Official IGR Assam Stamp Duty & Registration Fee Rules:
+  // Male: 6.0%, Female: 5.0% (1% Women Concession), Joint: 5.5%
+  // Registration Fee: 8.5% above Rs 5 Lakh (or graded lower slab <= Rs 5 Lakh)
+  const duty = calculateAssamTransferDuties(
+    askingPriceINR,
+    areaBigha,
+    circleRatePerBighaINR,
+    buyerGender,
+    15000
+  );
+  const stampDutyRate = duty.stampDutyRatePercent / 100;
+  const registrationFeeRate = duty.registrationFeeRatePercent / 100;
+  const stampDutyAmount = duty.stampDutyAmountINR;
+  const registrationFee = duty.registrationFeeAmountINR;
+  const municipalLegalCess = duty.legalDocAndEstampINR;
+  const totalCashRequired = duty.totalEstimatedCashRequiredINR;
 
   return (
     <div className="bg-white rounded-3xl border border-[#E5EBE7] p-6 sm:p-7 shadow-sm space-y-6">
@@ -118,7 +124,7 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
                   : 'text-[#66736D] hover:text-[#092F24]'
               }`}
             >
-              👩 Female (4%)
+              👩 Female (5%)
             </button>
             <button
               type="button"
@@ -129,7 +135,7 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
                   : 'text-[#66736D] hover:text-[#092F24]'
               }`}
             >
-              👥 Joint (4.5%)
+              👥 Joint (5.5%)
             </button>
             <button
               type="button"
@@ -140,7 +146,7 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
                   : 'text-[#66736D] hover:text-[#092F24]'
               }`}
             >
-              👨 Male (5%)
+              👨 Male (6%)
             </button>
           </div>
         </div>
@@ -153,7 +159,7 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
           </div>
 
           <div className="p-3 bg-white rounded-xl border border-[#E5EBE7]">
-            <span className="text-[11px] text-[#66736D] block">Registration Fee (2.0%)</span>
+            <span className="text-[11px] text-[#66736D] block">Registration Fee ({duty.registrationFeeRatePercent}%)</span>
             <span className="text-lg font-bold text-[#092F24] font-mono">₹{registrationFee.toLocaleString('en-IN')}</span>
           </div>
 
@@ -171,7 +177,7 @@ export const PricingStampDutyCalculator: React.FC<PricingStampDutyCalculatorProp
         <div className="text-[11px] text-[#66736D] flex items-center gap-1.5">
           <Info size={13} className="text-[#147D4A] shrink-0" />
           <span>
-            Assam Stamp (Amendment) Act allows 1% concession for female deed owners. Registration is legally completed at Senior Sub-Registrar Kamrup.
+            IGR Assam / e-Panjeeyan grants a 1% stamp duty concession for female deed holders (5% vs 6%). Properties above ₹5 lakh attract an 8.5% registration fee on the higher of Circle Value or consideration. {duty.circleRateComplianceNote}
           </span>
         </div>
       </div>

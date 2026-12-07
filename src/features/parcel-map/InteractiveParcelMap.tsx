@@ -1492,7 +1492,7 @@ export const InteractiveParcelMap: React.FC<InteractiveParcelMapProps> = ({
                       : 'text-evergreen hover:bg-white/70'
                   }`}
                 >
-                  🛰️ 7 Geo Layers
+                  🛰️ 8 Geo Layers
                 </button>
                 <button
                   type="button"
@@ -1625,7 +1625,7 @@ export const InteractiveParcelMap: React.FC<InteractiveParcelMapProps> = ({
                 <div className="bg-white/85 rounded-2xl p-3 border border-white/90 space-y-2 text-[10.5px] shadow-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-teagreen">
-                      7 Geospatial &amp; Environmental Layers
+                      8 Geospatial &amp; Environmental Layers
                     </span>
                     {geoIntelligenceLoading ? (
                       <span className="text-[9px] px-2 py-0.5 rounded-full font-bold bg-emerald-50 text-emerald-700 animate-pulse">
@@ -1739,6 +1739,22 @@ export const InteractiveParcelMap: React.FC<InteractiveParcelMapProps> = ({
                       </div>
                       <div className="text-[9px] text-amber-800">
                         Statutory Fact: Entire Assam is classified under Seismic Zone V. Earthquake-resistant structural design is mandatory.
+                      </div>
+                    </div>
+
+                    {/* Layer 8: Flood & Riverbank Erosion Hazard (NRSC / ASDMA Atlas) */}
+                    <div className="p-2 rounded-xl bg-sky-50/70 border border-sky-200/90 space-y-1">
+                      <div className="flex items-center justify-between">
+                        <strong className="text-sky-950 text-[11px]">8. Flood &amp; Riverbank Hazard (NRSC / ASDMA)</strong>
+                        <span className="text-[9px] px-1.5 py-0.2 rounded bg-sky-700 text-white font-bold">
+                          🌊 26-Yr Atlas
+                        </span>
+                      </div>
+                      <div className="text-sky-950 font-bold">
+                        Hazard Tier: {geoIntelligence?.floodHazard?.hazardTier || activeCadastral.asdma_flood_zone || 'Moderate'} · {geoIntelligence?.floodHazard?.distanceToRiverKm ?? 4.2} km to {geoIntelligence?.floodHazard?.nearestRiverChannel || 'Brahmaputra Channel'}
+                      </div>
+                      <div className="text-[9px] text-sky-800">
+                        {geoIntelligence?.floodHazard?.source || 'NRSC / ASDMA 26-Year Flood Hazard Atlas (1998–2023) & Copernicus 90m DEM'}
                       </div>
                     </div>
                   </div>

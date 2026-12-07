@@ -10,6 +10,11 @@ import {
   getTrafficLightFromCheckStatus,
   getTrafficLightFromListing,
 } from '../../utils/landUnitsAndBadges';
+import {
+  evaluateAssamStatutoryEligibility,
+  validateAssamUlpin,
+} from '../../utils/assamStatutoryRules';
+import { computeDeterministicSha256Hex } from '../../services/govIntegrationBoundary';
 
 export const TrustPassportPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +43,21 @@ export const TrustPassportPage: React.FC = () => {
     listing.askingPriceINR,
     listing.areaBigha,
     areaUnit
+  );
+
+  // Statutory Assam Screening: Chapter X ALRR 1886, Patta Transferability, ASDMA Flood Tier & 14-Digit ULPIN
+  const statutory = evaluateAssamStatutoryEligibility(
+    listing.district,
+    listing.circle || listing.village,
+    'Periodic Patta (Khiraj Myadi)'
+  );
+  const syntheticUlpin =
+    statutory.districtMeta
+      ? `${statutory.districtMeta.stateLgdCode}${statutory.districtMeta.censusDtCode.padStart(3, '0')}04${String(listing.parcelId || '001').replace(/[^A-Z0-9]/gi, '').padStart(7, '0').slice(0, 7)}`
+      : '18320004000001';
+  const ulpinInfo = validateAssamUlpin(syntheticUlpin);
+  const passportSealHash = computeDeterministicSha256Hex(
+    `${listing.parcelId}|${listing.district}|${listing.areaBigha}|${listing.passportSummary.matchedCount}|${listing.passportSummary.lastReviewedAt}`
   );
 
   return (
@@ -142,6 +162,57 @@ export const TrustPassportPage: React.FC = () => {
               ? 'Difference detected between seller-listed area and survey map — review below.'
               : 'Zero record mismatches detected on this land parcel.'}
           </p>
+        </div>
+      </div>
+
+      {/* Assam Statutory Compliance, Chapter X, ASDMA Flood & Bhu-Aadhaar (ULPIN) Screening */}
+      <div className="bg-white rounded-3xl border border-[#DFD6C3] p-6 space-y-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-teagreen">
+              ALRR 1886 Chapter X · DILRMP ULPIN (Bhu-Aadhaar) · ASDMA Flood Hazard Atlas
+            </span>
+            <h2 className="font-serif text-xl font-bold text-evergreen">
+              Assam Statutory Transferability &amp; Spatial Risk Screening
+            </h2>
+          </div>
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              statutory.transferabilityStatus === 'TRANSFERRABLE_WITH_NOC'
+                ? 'bg-emerald-100 text-emerald-900'
+                : 'bg-amber-100 text-amber-900'
+            }`}
+          >
+            {statutory.headline}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <div className="p-4 rounded-2xl bg-warmivory border border-cream space-y-1.5">
+            <div className="font-bold text-evergreen">🛡️ Chapter X &amp; Patta Eligibility</div>
+            <p className="text-secondarytext leading-relaxed">{statutory.explanation}</p>
+            <div className="text-[11px] font-semibold text-teagreen pt-1">
+              Patta Class: {statutory.pattaClass}
+            </div>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-warmivory border border-cream space-y-1.5">
+            <div className="font-bold text-evergreen">🆔 14-Digit ULPIN (Bhu-Aadhaar)</div>
+            <div className="font-mono text-sm font-bold text-evergreen bg-white px-2.5 py-1 rounded-lg border border-cream inline-block">
+              {ulpinInfo.ulpin}
+            </div>
+            <p className="text-secondarytext leading-relaxed">{ulpinInfo.summary}</p>
+          </div>
+
+          <div className="p-4 rounded-2xl bg-warmivory border border-cream space-y-1.5">
+            <div className="font-bold text-evergreen">
+              🌊 NRSC / ASDMA Flood Tier: {statutory.floodHazardTier}
+            </div>
+            <p className="text-secondarytext leading-relaxed">{statutory.floodHazardSummary}</p>
+            <div className="text-[11px] font-mono text-secondarytext truncate pt-1" title={passportSealHash}>
+              SHA-256 Seal: {passportSealHash.slice(0, 24)}...
+            </div>
+          </div>
         </div>
       </div>
 

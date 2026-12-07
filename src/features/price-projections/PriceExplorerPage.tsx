@@ -11,6 +11,10 @@ import {
   formatAreaWithSecondary,
   formatPricePerBighaAndUnit,
 } from '../../utils/landUnitsAndBadges';
+import {
+  calculateSpatialHedonicValuation,
+  evaluateAssamStatutoryEligibility,
+} from '../../utils/assamStatutoryRules';
 import { PricingLegalCostCard } from '../../components/PricingLegalCostCard';
 
 export const PriceExplorerPage: React.FC = () => {
@@ -90,6 +94,26 @@ export const PriceExplorerPage: React.FC = () => {
 
   const priceMeta = selectedListing
     ? formatPricePerBighaAndUnit(startingValueINR, selectedListing.areaBigha, areaUnit)
+    : null;
+
+  const statutoryCheck = selectedListing
+    ? evaluateAssamStatutoryEligibility(
+        selectedListing.district,
+        selectedListing.village,
+        'Periodic Patta (Khiraj Myadi)'
+      )
+    : null;
+
+  const hedonicModel = selectedListing
+    ? calculateSpatialHedonicValuation({
+        areaBigha: selectedListing.areaBigha,
+        circleRatePerBighaINR: selectedListing.benchmarkRatePerBighaINR,
+        askingPriceINR: startingValueINR,
+        landType: selectedListing.landType,
+        highwayDistanceKm: selectedListing.roadAccess?.toLowerCase().includes('nh') ? 0.5 : 1.6,
+        floodHazardTier: statutoryCheck?.floodHazardTier,
+        isChapterXOrAnnual: statutoryCheck?.isChapterXBeltOrCouncil || statutoryCheck?.isAnnualEksonaPatta,
+      })
     : null;
 
   const handleDownloadScenarioSummary = () => {
@@ -466,6 +490,98 @@ export const PriceExplorerPage: React.FC = () => {
           <p className="text-xs text-secondarytext">{t('priceDisclaimer')}</p>
         </div>
       </div>
+
+      {/* Research-Backed Spatial Hedonic Land Valuation Model (HPM) */}
+      {selectedListing && hedonicModel && (
+        <div className="bg-white rounded-3xl border border-[#DFD6C3] p-6 sm:p-8 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-cream pb-4">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-teagreen">
+                Spatial Hedonic Pricing Model (HPM) · Multi-Factor Fair Value Corridor
+              </span>
+              <h2 className="font-serif text-xl sm:text-2xl font-bold text-evergreen mt-0.5">
+                Hedonic Appraisal Breakdown — {selectedListing.village}, {selectedListing.district}
+              </h2>
+            </div>
+            <span
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold self-start sm:self-auto ${
+                hedonicModel.verdict === 'Within Fair Corridor'
+                  ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
+                  : hedonicModel.verdict === 'Premium Above Model'
+                  ? 'bg-amber-100 text-amber-900 border border-amber-200'
+                  : 'bg-sky-100 text-sky-900 border border-sky-200'
+              }`}
+            >
+              {hedonicModel.verdict} ({hedonicModel.askingDeviationPercent >= 0 ? '+' : ''}
+              {hedonicModel.askingDeviationPercent}% vs Fair Model)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="p-4 rounded-2xl bg-warmivory border border-cream">
+              <div className="text-[11px] font-bold text-secondarytext uppercase">
+                Circle Rate Statutory Floor
+              </div>
+              <div className="text-xl font-extrabold text-evergreen mt-1">
+                ₹{hedonicModel.circleValueTotalINR.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-secondarytext mt-1">
+                Baseline Zonal Valuation ({selectedListing.areaBigha} Bigha)
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+              <div className="text-[11px] font-bold text-emerald-900 uppercase">
+                Hedonic Estimated Fair Value
+              </div>
+              <div className="text-xl font-extrabold text-evergreen mt-1">
+                ₹{hedonicModel.estimatedFairValueINR.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-emerald-800 mt-1">
+                Fair Corridor: ₹{(hedonicModel.fairCorridorMinINR / 100000).toFixed(2)}L – ₹
+                {(hedonicModel.fairCorridorMaxINR / 100000).toFixed(2)}L
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-palesky/60 border border-mistyblue">
+              <div className="text-[11px] font-bold text-evergreen uppercase">
+                Evaluated Asking Price
+              </div>
+              <div className="text-xl font-extrabold text-evergreen mt-1">
+                ₹{hedonicModel.askingPriceINR.toLocaleString('en-IN')}
+              </div>
+              <div className="text-[11px] text-secondarytext mt-1">
+                Based on spatial accessibility, flood tier &amp; title liquidity
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {hedonicModel.drivers.map((drv) => (
+              <div
+                key={drv.factor}
+                className="p-3.5 rounded-2xl bg-[#F8FAF7] border border-[#E2E8F0] flex items-start justify-between gap-3"
+              >
+                <div>
+                  <div className="text-xs font-bold text-evergreen">{drv.factor}</div>
+                  <div className="text-[11px] text-secondarytext mt-0.5 leading-relaxed">
+                    {drv.rationale}
+                  </div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold shrink-0 ${
+                    drv.adjustmentPercent >= 0
+                      ? 'bg-emerald-100 text-emerald-900'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {drv.adjustmentPercent >= 0 ? `+${drv.adjustmentPercent}%` : `${drv.adjustmentPercent}%`}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
